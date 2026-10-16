@@ -250,10 +250,11 @@
 		- [ ] Finish Incomplete [[Unrecognized Registers]] Handling
     - [ ] Reduce delay before task-items are rendered
     - [ ] Remove Auto-Scroll cursor anchor image when active
+    - [ ] Ctrl+Alt key-bind conflicts
+      	- [ ] Ctrl+Alt+R types in **r̥** , it must be prevented when in App
+      	- [ ] Ctrl+Alt+4 types in **₹** , it must be prevented when in App
+      	- [ ] Ctrl+Alt+I types in **ī** , it must be prevented when in App
     - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
-    - [ ] Ctrl+Alt+R types in **r̥** , it must be prevented when in App
-    - [ ] Ctrl+Alt+4 types in **₹** , it must be prevented when in App
-	- [ ] Ctrl+Alt+I types in **ī** , it must be prevented when in App
     - [ ] figure out precedence of markdown tags, establish one if inconsistent
 	- [ ] **(), [], {}** inside a right align does not get rendered
     - [ ] create a key-bind for show in system explorer cos why not
