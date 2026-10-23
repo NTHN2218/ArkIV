@@ -294,6 +294,20 @@ public class ArkIV implements ActionListener{
                 cycleRegister(-1); }
         });
 
+        rootIm.put(KeyStroke.getKeyStroke(KeyEvent.VK_E, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK), "openInExplorer");
+        rootAm.put("openInExplorer", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (UniversalThemes.RoundedDialog.isAnyOpen()) return;
+                File current = new File(FILE_NAME);
+                if (current.exists()) {
+                    openInSystemExplorer(current.getAbsolutePath());
+                } else {
+                    openDirectory(PathResolver.getDataDirPath());
+                }
+            }
+        });
+
 // ── Collapse All / Expand All (global, works without any entry focused) ──
         rootIm.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, InputEvent.CTRL_DOWN_MASK), "collapse_all");
         rootAm.put("collapse_all", new AbstractAction() {
@@ -1262,6 +1276,7 @@ public class ArkIV implements ActionListener{
                 });
     }
 
+
     private void handleCreateRegister() {
         promptForRegisterName(name -> {
             if (name == null) return; // user cancelled
@@ -1581,6 +1596,19 @@ public class ArkIV implements ActionListener{
             }
         } catch (Exception e) {
             UniversalThemes.showPopup(frame, "Could not open system explorer.\n" + e.getMessage(), "Error");
+        }
+    }
+
+    private void openDirectory(String absolutePath) {
+        try {
+            File dir = new File(absolutePath);
+            if (!dir.isDirectory()) {
+                UniversalThemes.showPopup(frame, "Not a directory:\n" + absolutePath, "Error");
+                return;
+            }
+            Desktop.getDesktop().open(dir);
+        } catch (Exception e) {
+            UniversalThemes.showPopup(frame, "Could not open directory.\n" + e.getMessage(), "Error");
         }
     }
 
