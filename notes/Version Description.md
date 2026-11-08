@@ -248,11 +248,14 @@
 	- [ ] Read Only Mode
 		- [ ] Finish Incomplete [[Unrecognized Registers]] Handling
     - [ ] Reduce delay before task-items are rendered
+    - `Mark-Down`
+        - [x] Comments (custom)
 
     - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
     - [ ] figure out precedence of markdown tags, establish one if inconsistent
-	- [ ] **(), [], {}** inside a right align does not get rendered
+	- [ ] **(), [], {}, ., ** inside a right align does not get rendered
     - [x] create a key-bind for show in system explorer cos why not
+    - [ ] Global and Local search
     - `Fixes`
 		- [ ] Handle *Ctrl+Alt+R, Ctrl+Alt+I, Ctrl+Alt+4* key-bind conflicts
         - [ ] Remove Auto-Scroll cursor anchor image when active
@@ -281,3 +284,4 @@
     - [ ] Hot Strings
 
 
+C:\Users\SAMSUNG\AppData\Local\Programs\Obsidian

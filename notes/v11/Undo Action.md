@@ -1,6 +1,5 @@
 # ArkIV — Structural Undo (`actionUndo`) Design Document
 
-Branch: `10.1.1` (lineage `main → v10 → 10.1.1`) Feature name: **actionUndo** — structural/action-level undo, distinct from any future **textUndo** (per-textbox typing undo, shelved, not committed to)
 
 ---
 
@@ -16,26 +15,22 @@ Branch: `10.1.1` (lineage `main → v10 → 10.1.1`) Feature name: **actionUndo*
 
 ## 2. Logged Actions
 
-### Entry-Level
+`Entry-Level`
+- Create task-item
+- Delete task-item (main-entry delete cascades to its sub-Entries)
+- Edit task-item
+- Move Up/Down task-item
+- Collapse/Expand (single entry or Collapse All / Expand All)
 
-- _Create_ main/sub Entry
-- _Delete_ main/sub Entry (main-entry delete cascades to its sub-Entries)
-- _Edit_ main/sub Entry text
-- _Move Up/Down_ main/sub Entry
+`Register-Level`
+- Create register
+- Rename register
+- Delete register
+- Reorder register
+- Recognize (an unrecognized register file)
 
-### Register-Level
-
-- _Create_ register
-- _Rename_ register
-- _Delete_ register
-- _Reorder_ register
-- _Set Default_ register
-- _Recognize_ (an unrecognized register file)
-
-### Explicitly NOT Logged
-
-- _Collapse/Expand_ (single entry or Collapse All / Expand All) — considered unnecessary; easily reversible by hand, not destructive. (A bundled `CollapseExpandAll` action type was designed at one point to batch-log Collapse All / Expand All as one entry, but was later deliberately removed/ditched during implementation to reduce scope.)
-- _Undo itself_ — never logged. Logging an undo would create an entry whose own reversal is itself, risking infinite loops.
+`Explicitly NOT Logged`
+- Undo — never logged. Logging an undo would create an entry whose own reversal is itself, risking infinite loops.
 
 ---
 
@@ -144,25 +139,25 @@ Kept deliberately generic/categorical — never embeds entry text, since entries
 
 **Entry-level**
 
-|Action|Toast|
-|---|---|
-|Undo Create (main/sub)|"Entry creation undone"|
-|Undo Delete (main, no children)|"Entry restored"|
-|Undo Delete (main, with children)|"Entry and sub-entries restored"|
-|Undo Delete (sub)|"Sub-entry restored"|
-|Undo Edit/Rename text|"Edit undone"|
-|Undo Move (up or down)|"Move undone"|
+| Action                            | Toast                            |
+|-----------------------------------|----------------------------------|
+| Undo Create (main/sub)            | "Entry creation undone"          |
+| Undo Delete (main, no children)   | "Entry restored"                 |
+| Undo Delete (main, with children) | "Entry and sub-entries restored" |
+| Undo Delete (sub)                 | "sub-Entry restored"             |
+| Undo Edit/Rename text             | "Edit undone"                    |
+| Undo Move (up or down)            | "Move undone"                    |
 
 **Register-level**
 
-|Action|Toast|
-|---|---|
-|Undo Create Register|"Register creation undone"|
-|Undo Delete Register|"Register restored"|
-|Undo Rename Register|"Register name reverted"|
-|Undo Reorder Register|"Register order undone"|
-|Undo Set Default|"Default register reverted"|
-|Undo Recognize|"Register unrecognized again"|
+| Action                | Toast                         |
+|-----------------------|-------------------------------|
+| Undo Create Register  | "Register creation undone"    |
+| Undo Delete Register  | "Register restored"           |
+| Undo Rename Register  | "Register name reverted"      |
+| Undo Reorder Register | "Register order undone"       |
+| Undo Set Default      | "Default register reverted"   |
+| Undo Recognize        | "Register unrecognized again" |
 
 (Collapse/Expand-All toast — "Entry states restored" — was designed during the brief window that batch-logging was considered, then became moot once that logging was removed.)
 
@@ -182,19 +177,6 @@ Kept deliberately generic/categorical — never embeds entry text, since entries
 - Realistic everyday sessions: low single-digit MB total undo-log footprint.
 - Deliberately pathological worst case (repeated huge-text deletes): estimated around tens of MB — still trivial against typical system RAM (estimated <1% of 16GB).
 - A "spill large entries to a temp JSON directory on disk, keep only a path reference in the stack" idea was discussed in detail and **deliberately shelved** as over-engineering for a rare worst case that the numbers don't justify — explicitly logged as a **possible future-version escape hatch**, not part of this feature's scope. Simpler alternatives (cap by entry count or cumulative memory budget) were also discussed as lower-effort fallbacks if this ever becomes a real problem.
-
----
-
-## 12. Branching
-
-```
-main
- └── v10                      (merged to main only once all of v10 is complete)
-      └── 10.1.1               (actionUndo — this feature)
-```
-
-- `textUndo` (per-textbox typing undo, via Swing's built-in `javax.swing.undo` mechanism) was originally planned as a sibling branch (`10.1.2`), but was explicitly shelved/deprioritized — current branch naming simplified to just `10.1.1` directly under `v10` rather than nesting `10.1.1`/`10.1.2` under a `10.1` parent, since there's no sibling feature in active development.
-- `v10` only merges to `main` once the **entire** v10 version (not just undo) is complete.
 
 ---
 

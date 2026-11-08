@@ -8,4 +8,5 @@
 	- Lowest level of hierarchy in a Register   
 4. `task-item`
 	- Collective term for Entry and sub-Entry   
-5. 
+5. `task-item pane`
+    - The strip on which the rendered text is displayed in App
