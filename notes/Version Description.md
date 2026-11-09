@@ -248,6 +248,8 @@
 	- [ ] Read Only Mode
 		- [ ] Finish Incomplete [[Unrecognized Registers]] Handling
     - [ ] Reduce delay before task-items are rendered
+    - `Register`
+        - [x] Ctrl+Tab / Ctrl+Shift+Tab expands a collapsed Registers branch 
     - `Mark-Down`
         - [x] Comments (custom)
 
@@ -260,6 +262,7 @@
 		- [ ] Handle *Ctrl+Alt+R, Ctrl+Alt+I, Ctrl+Alt+4* key-bind conflicts
         - [ ] Remove Auto-Scroll cursor anchor image when active
         - [ ] **(), [], {}** inside a right align does not get rendered
+        - [x] Register tree branches no longer re-expand on register switch or app restart
 	- [ ] `Precautions`
 		- [ ] Make ArkIV crash proof
 
