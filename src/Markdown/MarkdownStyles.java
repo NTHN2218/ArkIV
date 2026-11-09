@@ -171,6 +171,17 @@ public class MarkdownStyles {
         return attrs;
     }
 
+    // ── Comment line attributes (lines starting with //) ──────────────────
+    public static SimpleAttributeSet getCommentAttributes() {
+        SimpleAttributeSet attrs = new SimpleAttributeSet();
+        StyleConstants.setFontFamily(attrs, FONT_FAMILY);
+        StyleConstants.setFontSize(attrs, BASE_FONT_SIZE);
+        StyleConstants.setBold(attrs, false);
+        StyleConstants.setItalic(attrs, false);
+        StyleConstants.setForeground(attrs, UniversalThemes.DISABLED_TEXT);
+        return attrs;
+    }
+
     // ── Bullet attributes (for unordered list items) ──────────────────────
 
     public static SimpleAttributeSet getBulletAttributes() {

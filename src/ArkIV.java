@@ -12,6 +12,8 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.text.*;
 import java.util.function.Consumer;
+import javax.swing.event.TreeExpansionEvent;
+import javax.swing.event.TreeExpansionListener;
 
 import java.nio.charset.StandardCharsets;
 
@@ -142,6 +144,7 @@ public class ArkIV implements ActionListener{
     private DefaultMutableTreeNode registersBranchNode;
     private DefaultMutableTreeNode unrecognizedBranchNode;
     private int hoveredTreeRow = -1;
+    private boolean refreshingTree = false; // ignore expand/collapse events fired by our own refresh
     private DefaultMutableTreeNode editingNode = null;
     private JTextField registerRenameField = null;
 
@@ -630,22 +633,22 @@ public class ArkIV implements ActionListener{
 
         switch(command){
             //File Menu
-            case "New Entry"  : Menu_file.newEntry();   break;
-            case "Import Data": Menu_file.importData(); break;
-            case "Export Data": Menu_file.exportData(); break;
-            case "Backup Data": Menu_file.backupData(); break;
-            case "Restore Data":Menu_file.restoreData();break;
-            case "Clear All": Menu_file.clearAll();break;
-            case "Exit": Menu_file.exit(); break;
+            case "New Entry"   -> Menu_file.newEntry();
+            case "Import Data" -> Menu_file.importData();
+            case "Export Data" -> Menu_file.exportData();
+            case "Backup Data" -> Menu_file.backupData();
+            case "Restore Data"->Menu_file.restoreData();
+            case "Clear All"   -> Menu_file.clearAll();
+            case "Exit"        -> Menu_file.exit();
 
             //Edit
-            case "Undo": Menu_edit.undo(); break;
-            case "Redo": Menu_edit.redo(); break;
-            case "Collapse All": Menu_edit.collapseAll(); break;
-            case "Expand All": Menu_edit.expandAll(); break;
+            case "Undo"        -> Menu_edit.undo();
+            case "Redo"        -> Menu_edit.redo();
+            case "Collapse All"-> Menu_edit.collapseAll();
+            case "Expand All"  -> Menu_edit.expandAll();
 
             //Settings
-            case "Preferences": Menu_settings.preferences();break;
+            case "Preferences" -> Menu_settings.preferences();
 
 
         }
@@ -656,7 +659,7 @@ public class ArkIV implements ActionListener{
     ///== Search
     ///==============================================================================================================
     private void createSearchBar(){
-        searchBar = new JTextField();
+        searchBar = UniversalThemes.createPlaceholderTextField("Local Search");
         searchBar.setBackground(UniversalThemes.BG_SIDEBAR);
         searchBar.setForeground(UniversalThemes.TXT_PRIMARY);
         searchBar.setCaretColor(UniversalThemes.ACCENT_COLOR);
@@ -1163,6 +1166,21 @@ public class ArkIV implements ActionListener{
 
         registerTree.setToggleClickCount(1);
 
+        registerTree.addTreeExpansionListener(new TreeExpansionListener() {
+            @Override public void treeExpanded(TreeExpansionEvent e)  { record(e, false); }
+            @Override public void treeCollapsed(TreeExpansionEvent e) { record(e, true); }
+
+            private void record(TreeExpansionEvent e, boolean collapsed) {
+                if (refreshingTree) return;
+                Object node = e.getPath().getLastPathComponent();
+                if (node == registersBranchNode) {
+                    registerManager.setRegistersBranchCollapsed(collapsed);
+                } else if (node == unrecognizedBranchNode) {
+                    registerManager.setUnrecognizedBranchCollapsed(collapsed);
+                }
+            }
+        });
+
         registerTree.addTreeSelectionListener(e -> {
             TreePath path = registerTree.getSelectionPath();
             if (path == null) return;
@@ -1221,12 +1239,19 @@ public class ArkIV implements ActionListener{
             registerTreeRoot.add(unrecognizedBranchNode);
         }
 
-        DefaultTreeModel model = (DefaultTreeModel) registerTree.getModel();
-        model.reload();
+        refreshingTree = true;
+        try {
+            DefaultTreeModel model = (DefaultTreeModel) registerTree.getModel();
+            model.reload();
 
-        registerTree.expandPath(new TreePath(registersBranchNode.getPath()));
-        if (!unrecognized.isEmpty()) {
-            registerTree.expandPath(new TreePath(unrecognizedBranchNode.getPath()));
+            if (!registerManager.isRegistersBranchCollapsed()) {
+                registerTree.expandPath(new TreePath(registersBranchNode.getPath()));
+            }
+            if (!unrecognized.isEmpty() && !registerManager.isUnrecognizedBranchCollapsed()) {
+                registerTree.expandPath(new TreePath(unrecognizedBranchNode.getPath()));
+            }
+        } finally {
+            refreshingTree = false;
         }
     }
 
@@ -1486,6 +1511,11 @@ public class ArkIV implements ActionListener{
     private void cycleRegister(int direction) {
         List<RegisterManager.RegisterEntry> registers = registerManager.getRegisters(); // sorted by order, recognized only
         if (registers.isEmpty()) return;
+
+        // Reveal the Registers branch if it was collapsed, so the switch is visible
+        if (registerManager.isRegistersBranchCollapsed()) {
+            registerTree.expandPath(new TreePath(registersBranchNode.getPath()));
+        }
 
         int index = -1;
         for (int i = 0; i < registers.size(); i++) {

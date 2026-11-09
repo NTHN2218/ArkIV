@@ -18,6 +18,9 @@ public class RegisterManager {
     private int lastVisitedRegisterId = -1;
     private List<RegisterEntry> registers = new ArrayList<>();
 
+    private boolean registersBranchCollapsed = false;
+    private boolean unrecognizedBranchCollapsed = false;
+
     public static class RegisterEntry {
         public int id;
         public String name;
@@ -41,8 +44,7 @@ public class RegisterManager {
     // ── Header load / init ──────────────────────────────────────────
     private void loadOrInitHeader() {
         if (headerFile.exists()) {
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(new FileInputStream(headerFile), StandardCharsets.UTF_8))) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(headerFile), StandardCharsets.UTF_8))) {
                 StringBuilder sb = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) sb.append(line).append("\n");
@@ -58,6 +60,8 @@ public class RegisterManager {
                             obj.get("order").getAsInt()
                     ));
                 }
+                registersBranchCollapsed = root.has("registersBranchCollapsed") && root.get("registersBranchCollapsed").getAsBoolean();
+                unrecognizedBranchCollapsed = root.has("unrecognizedBranchCollapsed") && root.get("unrecognizedBranchCollapsed").getAsBoolean();
 
                 // lastVisitedRegisterId may be absent (old header) or stale
                 // (register deleted outside a running instance) -- fall back
@@ -113,6 +117,8 @@ public class RegisterManager {
     public void saveHeader() {
         JsonObject root = new JsonObject();
         root.addProperty("lastVisitedRegisterId", lastVisitedRegisterId);
+        root.addProperty("registersBranchCollapsed", registersBranchCollapsed);
+        root.addProperty("unrecognizedBranchCollapsed", unrecognizedBranchCollapsed);
 
         JsonArray arr = new JsonArray();
         for (RegisterEntry r : getRegisters()) { // sorted by order
@@ -134,6 +140,20 @@ public class RegisterManager {
     }
 
     // ── Accessors ────────────────────────────────────────────────────
+    public boolean isRegistersBranchCollapsed() { return registersBranchCollapsed; }
+    public boolean isUnrecognizedBranchCollapsed() { return unrecognizedBranchCollapsed; }
+
+    public void setRegistersBranchCollapsed(boolean collapsed) {
+        if (registersBranchCollapsed == collapsed) return;
+        registersBranchCollapsed = collapsed;
+        saveHeader();
+    }
+
+    public void setUnrecognizedBranchCollapsed(boolean collapsed) {
+        if (unrecognizedBranchCollapsed == collapsed) return;
+        unrecognizedBranchCollapsed = collapsed;
+        saveHeader();
+    }
     public List<RegisterEntry> getRegisters() {
         List<RegisterEntry> sorted = new ArrayList<>(registers);
         sorted.sort(Comparator.comparingInt(r -> r.order));

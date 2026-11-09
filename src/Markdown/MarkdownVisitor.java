@@ -16,6 +16,8 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import javax.swing.text.TabSet;
 import javax.swing.text.TabStop;
+import java.awt.Color;
+import utilities.UniversalThemes;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -32,6 +34,7 @@ public class MarkdownVisitor extends AbstractVisitor {
     private final Deque<SimpleAttributeSet> attributeStack = new ArrayDeque<>();
     private final int rightEdgePx; // <= 0 means unknown -> right-align spans render inline
     private int insertOffset;
+    private boolean commentMode = false;
 
     public MarkdownVisitor(StyledDocument doc) {
         this(doc, -1);
@@ -58,6 +61,7 @@ public class MarkdownVisitor extends AbstractVisitor {
 
     private void insertText(String text, AttributeSet attrs, String tag) {
         if (text == null || text.isEmpty()) return;
+        if (commentMode) attrs = dimForComment(attrs);
         try {
             doc.insertString(insertOffset, text, attrs);
             MarkdownDebug.log("[MD] " + insertOffset + "+" + text.length() + " " + tag + " " + preview(text));
@@ -65,6 +69,15 @@ public class MarkdownVisitor extends AbstractVisitor {
         } catch (BadLocationException e) {
             System.err.println("[MarkdownVisitor] insertString failed at offset " + insertOffset + ": " + e.getMessage());
         }
+    }
+
+    // Inside a comment, force the dim foreground on top of whatever bold/color/code set.
+// Muted markers (DIMMED_TEXT, size 1) are left alone so they stay near-invisible.
+    private AttributeSet dimForComment(AttributeSet attrs) {
+        if (UniversalThemes.DIMMED_TEXT.equals(StyleConstants.getForeground(attrs))) return attrs;
+        SimpleAttributeSet copy = MarkdownStyles.copyOf(attrs);
+        StyleConstants.setForeground(copy, UniversalThemes.DISABLED_TEXT);
+        return copy;
     }
 
     private String preview(String text) {
@@ -117,9 +130,40 @@ public class MarkdownVisitor extends AbstractVisitor {
 
     @Override
     public void visit(Paragraph paragraph) {
-        visitChildren(paragraph);
+        boolean lineStart = true;
+        Node child = paragraph.getFirstChild();
+        while (child != null) {
+            if (lineStart && child instanceof Text t && t.getLiteral().startsWith("//")) {
+                beginComment(t.getLiteral());
+            } else {
+                if (child instanceof SoftLineBreak || child instanceof HardLineBreak) endComment();
+                child.accept(this);
+            }
+            lineStart = child instanceof SoftLineBreak || child instanceof HardLineBreak;
+            child = child.getNext();
+        }
+        endComment();
+
         insertText("\n");
         if (paragraph.getNext() != null) insertText("\n");
+    }
+
+    // "// text": the "//" (plus one following space) is muted, the rest of the line is dimmed
+// until the next line break. Commonmark already strips leading whitespace on paragraph
+// lines, so "   // x" arrives here as "// x".
+    private void beginComment(String literal) {
+        String rest = literal.substring(2);
+        boolean spaceAfter = rest.startsWith(" ");
+        insertText(spaceAfter ? "// " : "//", MarkdownStyles.getMutedAttributes());
+        attributeStack.push(MarkdownStyles.getCommentAttributes());
+        commentMode = true;
+        insertText(spaceAfter ? rest.substring(1) : rest);
+    }
+
+    private void endComment() {
+        if (!commentMode) return;
+        attributeStack.pop();
+        commentMode = false;
     }
 
     @Override
