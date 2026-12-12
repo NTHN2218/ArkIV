@@ -83,7 +83,9 @@ public final class Help_Keybinds {
                             row("Color Tag - green",  "Ctrl + Alt + 4"),
                             row("Color Tag - yellow", "Ctrl + Alt + 5"),
                             row("Color Tag - orange", "Ctrl + Alt + 6"),
-                            row("Color Tag - red",    "Ctrl + Alt + 7")
+                            row("Color Tag - red",    "Ctrl + Alt + 7"),
+                            row("Cycle Color Tags",   "Ctrl + Alt + 0")
+
 
                     )
 

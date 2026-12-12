@@ -10,6 +10,10 @@ import Markdown.Extensions.ColorTag.ColorTagPreprocessor;
 import Markdown.Extensions.RightAlign.RightAlignExtension;
 import Markdown.Extensions.RightAlign.RightAlignPreprocessor;
 
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
+import org.commonmark.node.Text;
+
 import java.util.List;
 
 import javax.swing.text.BadLocationException;
@@ -35,6 +39,16 @@ public class MarkdownRenderer {
                     RightAlignExtension.create()))
             .includeSourceSpans(IncludeSourceSpans.BLOCKS)
             .build();
+
+    // Restores |g| text for any color span the parser rejected (crossed with bold, inside code, etc.)
+    private static final AbstractVisitor LEAK_FIXER = new AbstractVisitor() {
+        @Override public void visit(Text text) {
+            text.setLiteral(ColorTagPreprocessor.restoreLeaked(text.getLiteral()));
+        }
+        @Override public void visit(Code code) {
+            code.setLiteral(ColorTagPreprocessor.restoreLeaked(code.getLiteral()));
+        }
+    };
 
     /** No known width: right-align spans (::text::) render inline, with no tab/alignment. */
     public static void render(StyledDocument doc, String rawText) {
@@ -62,6 +76,7 @@ public class MarkdownRenderer {
         String parseText = RightAlignPreprocessor.preprocess(ColorTagPreprocessor.preprocess(rawText));
 
         Node astRoot = PARSER.parse(parseText);
+        astRoot.accept(LEAK_FIXER);
         MarkdownDebug.log("[MarkdownRenderer] Parsed AST root: " + astRoot.getClass().getSimpleName());
         long startNanos = System.nanoTime();
 

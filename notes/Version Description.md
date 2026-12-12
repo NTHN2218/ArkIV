@@ -252,17 +252,20 @@
         - [x] Ctrl+Tab / Ctrl+Shift+Tab expands a collapsed Registers branch 
     - `Mark-Down`
         - [x] Comments (custom)
+        - [x] Cycle through Color-tags with Ctrl+Alt+0
+    - `Help`
+        - [ ] Include a description of Cycle Color keybind under general 
 
-    - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
-    - [ ] figure out precedence of markdown tags, establish one if inconsistent
-	- [ ] **(), [], {}, ., ** inside a right align does not get rendered
+    - [ ] figure out precedence of Markdown tags, establish one if inconsistent
     - [x] create a key-bind for show in system explorer cos why not
     - [ ] Global and Local search
     - `Fixes`
 		- [ ] Handle *Ctrl+Alt+R, Ctrl+Alt+I, Ctrl+Alt+4* key-bind conflicts
         - [ ] Remove Auto-Scroll cursor anchor image when active
-        - [ ] **(), [], {}** inside a right align does not get rendered
+        - [x] Fix color tags not rendering when closing tag follows punctuation or whitespace
         - [x] Register tree branches no longer re-expand on register switch or app restart
+        - [ ] Collapse/Expand All key-bind not firing before performing some action in register
+        - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
 	- [ ] `Precautions`
 		- [ ] Make ArkIV crash proof
 
@@ -272,7 +275,6 @@
 - [ ] Ordered/un-Ordered lists
 	- [ ] Hanging indent 
     - [ ] nested lists
-- [ ] Custom MD features
 	
 
 
@@ -281,10 +283,7 @@
 - [ ] Create sub-Entry/Edit input box - Smart Increase height and width based on text size
 
 - [ ] Auto close bracket 
-- [ ] Help
-    - [ ] Basic User Guide
-	- [ ] Key-Binds
-    - [ ] Hot Strings
+
 
 
 C:\Users\SAMSUNG\AppData\Local\Programs\Obsidian

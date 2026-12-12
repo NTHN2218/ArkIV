@@ -3,6 +3,7 @@ package utilities;
 import AutoHotkey.Hotstring;
 import AutoHotkey.SelectionWrapper;
 import AutoHotkey.CaretNavigation;
+import AutoHotkey.ColorCycle;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -37,6 +38,7 @@ public class DialogFieldKit {
         Hotstring.attach(field);
         SelectionWrapper.attach(field);
         CaretNavigation.attach(field);
+        ColorCycle.attach(field);
         //UniversalThemes
         UniversalThemes.applySelectionTheme(field);
         UniversalThemes.applyCollapseSelectionNavigation(field);
