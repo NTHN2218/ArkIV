@@ -40,6 +40,13 @@ public class MarkdownRenderer {
             .includeSourceSpans(IncludeSourceSpans.BLOCKS)
             .build();
 
+    /**
+     * Master switch (same idea as MarkdownDebug.ACTIVE). true = syntax markers are not drawn at all in
+     * the task-item pane; false = old behaviour (markers present at 1pt, near-background colour).
+     * rawText and the edit dialogs are unaffected either way.
+     */
+    public static boolean HIDE_MARKERS = true;
+
     // Restores |g| text for any color span the parser rejected (crossed with bold, inside code, etc.)
     private static final AbstractVisitor LEAK_FIXER = new AbstractVisitor() {
         @Override public void visit(Text text) {
@@ -80,7 +87,7 @@ public class MarkdownRenderer {
         MarkdownDebug.log("[MarkdownRenderer] Parsed AST root: " + astRoot.getClass().getSimpleName());
         long startNanos = System.nanoTime();
 
-        MarkdownVisitor visitor = new MarkdownVisitor(doc, contentWidthPx);
+        MarkdownVisitor visitor = new MarkdownVisitor(doc, contentWidthPx, HIDE_MARKERS);
         astRoot.accept(visitor);
 
         appendTrailingBlankLines(doc, rawText);

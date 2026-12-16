@@ -251,8 +251,10 @@
     - `Register`
         - [x] Ctrl+Tab / Ctrl+Shift+Tab expands a collapsed Registers branch 
     - `Mark-Down`
+        - [x] Marker-free Rendering
         - [x] Comments (custom)
         - [x] Cycle through Color-tags with Ctrl+Alt+0
+        - [ ] 
     - `Help`
         - [ ] Include a description of Cycle Color keybind under general 
 

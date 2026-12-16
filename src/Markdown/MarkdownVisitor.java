@@ -33,16 +33,22 @@ public class MarkdownVisitor extends AbstractVisitor {
     private final StyledDocument doc;
     private final Deque<SimpleAttributeSet> attributeStack = new ArrayDeque<>();
     private final int rightEdgePx; // <= 0 means unknown -> right-align spans render inline
+    private final boolean hideMarkers; // true = syntax markers are never inserted into the document
     private int insertOffset;
     private boolean commentMode = false;
 
     public MarkdownVisitor(StyledDocument doc) {
-        this(doc, -1);
+        this(doc, -1, false);
     }
 
     public MarkdownVisitor(StyledDocument doc, int contentWidthPx) {
+        this(doc, contentWidthPx, false);
+    }
+
+    public MarkdownVisitor(StyledDocument doc, int contentWidthPx, boolean hideMarkers) {
         this.doc = doc;
         this.rightEdgePx = contentWidthPx;
+        this.hideMarkers = hideMarkers;
         this.insertOffset = 0;
         attributeStack.push(MarkdownStyles.getPlainAttributes());
     }
@@ -71,6 +77,13 @@ public class MarkdownVisitor extends AbstractVisitor {
         }
     }
 
+    // Single choke point for every syntax marker (#, **, *, |v|, ::, `, //). In marker-free mode the
+    // marker never enters the document at all, instead of being drawn at 1pt in a near-background colour.
+    private void insertMarker(String marker) {
+        if (hideMarkers) return;
+        insertText(marker, MarkdownStyles.getMutedAttributes());
+    }
+
     // Inside a comment, force the dim foreground on top of whatever bold/color/code set.
 // Muted markers (DIMMED_TEXT, size 1) are left alone so they stay near-invisible.
     private AttributeSet dimForComment(AttributeSet attrs) {
@@ -88,7 +101,7 @@ public class MarkdownVisitor extends AbstractVisitor {
     @Override
     public void visit(Heading heading) {
         String marker = "#".repeat(heading.getLevel()) + " ";
-        insertText(marker, MarkdownStyles.getMutedAttributes());
+        insertMarker(marker);
 
         attributeStack.push(MarkdownStyles.getHeadingAttributes(heading.getLevel()));
         visitChildren(heading);
@@ -101,7 +114,7 @@ public class MarkdownVisitor extends AbstractVisitor {
     @Override
     public void visit(StrongEmphasis strongEmphasis) {
         String delimiter = strongEmphasis.getOpeningDelimiter() != null ? strongEmphasis.getOpeningDelimiter() : "**";
-        insertText(delimiter, MarkdownStyles.getMutedAttributes());
+        insertMarker(delimiter);
 
         SimpleAttributeSet boldAttrs = MarkdownStyles.copyOf(currentAttributes());
         MarkdownStyles.applyBold(boldAttrs);
@@ -110,13 +123,13 @@ public class MarkdownVisitor extends AbstractVisitor {
         attributeStack.pop();
 
         String closing = strongEmphasis.getClosingDelimiter() != null ? strongEmphasis.getClosingDelimiter() : "**";
-        insertText(closing, MarkdownStyles.getMutedAttributes());
+        insertMarker(closing);
     }
 
     @Override
     public void visit(Emphasis emphasis) {
         String delimiter = emphasis.getOpeningDelimiter() != null ? emphasis.getOpeningDelimiter() : "*";
-        insertText(delimiter, MarkdownStyles.getMutedAttributes());
+        insertMarker(delimiter);
 
         SimpleAttributeSet italicAttrs = MarkdownStyles.copyOf(currentAttributes());
         MarkdownStyles.applyItalic(italicAttrs);
@@ -125,7 +138,7 @@ public class MarkdownVisitor extends AbstractVisitor {
         attributeStack.pop();
 
         String closing = emphasis.getClosingDelimiter() != null ? emphasis.getClosingDelimiter() : "*";
-        insertText(closing, MarkdownStyles.getMutedAttributes());
+        insertMarker(closing);
     }
 
     @Override
@@ -154,7 +167,7 @@ public class MarkdownVisitor extends AbstractVisitor {
     private void beginComment(String literal) {
         String rest = literal.substring(2);
         boolean spaceAfter = rest.startsWith(" ");
-        insertText(spaceAfter ? "// " : "//", MarkdownStyles.getMutedAttributes());
+        insertMarker(spaceAfter ? "// " : "//");
         attributeStack.push(MarkdownStyles.getCommentAttributes());
         commentMode = true;
         insertText(spaceAfter ? rest.substring(1) : rest);
@@ -265,14 +278,14 @@ public class MarkdownVisitor extends AbstractVisitor {
             insertText("]", MarkdownStyles.getCheckboxBracketAttributes());
             insertText(" ");
         } else if (customNode instanceof ColorSpan colorSpan) {
-            insertText(colorSpan.getOpeningDelimiter(), MarkdownStyles.getMutedAttributes());
+            insertMarker(colorSpan.getOpeningDelimiter());
             SimpleAttributeSet colorAttrs = MarkdownStyles.copyOf(currentAttributes());
             MarkdownStyles.applyColorTag(colorAttrs, colorSpan.getColorNumber());
             attributeStack.push(colorAttrs);
             visitChildren(colorSpan);
             attributeStack.pop();
 
-            insertText(colorSpan.getClosingDelimiter(), MarkdownStyles.getMutedAttributes());
+            insertMarker(colorSpan.getClosingDelimiter());
         } else if (customNode instanceof RightAlign rightAlign) {
             visitRightAlign(rightAlign);
         } else {
@@ -288,11 +301,11 @@ public class MarkdownVisitor extends AbstractVisitor {
         SimpleAttributeSet chip = MarkdownStyles.copyOf(currentAttributes());
         MarkdownStyles.applyInlineCode(chip);
 
-        insertText(ticks, MarkdownStyles.getMutedAttributes());
+        insertMarker(ticks);
         insertText(" ", chip);          // left padding, carries the background
         insertText(literal, chip);
         insertText(" ", chip);          // right padding
-        insertText(ticks, MarkdownStyles.getMutedAttributes());
+        insertMarker(ticks);
     }
 
     private int longestBacktickRun(String s) {
@@ -314,9 +327,9 @@ public class MarkdownVisitor extends AbstractVisitor {
             applyRightTabStop(tabOffset);
         }
 
-        insertText(rightAlign.getOpeningDelimiter(), MarkdownStyles.getMutedAttributes());
+        insertMarker(rightAlign.getOpeningDelimiter());
         visitChildren(rightAlign);
-        insertText(rightAlign.getClosingDelimiter(), MarkdownStyles.getMutedAttributes());
+        insertMarker(rightAlign.getClosingDelimiter());
     }
 
     private void applyRightTabStop(int offsetInParagraph) {
