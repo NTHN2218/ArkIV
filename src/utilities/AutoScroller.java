@@ -65,19 +65,10 @@ public class AutoScroller {
                     icon, new Point(ICON_SIZE / 2, ICON_SIZE / 2), "autoscroll");
         }
 
-        // Transparent full-window overlay: no mouse listeners, so clicks fall through to
+        // Invisible full-window overlay: no mouse listeners, so clicks fall through to
         // whatever is underneath, but Swing still uses its cursor for the whole window.
         JLayeredPane layered = root.getLayeredPane();
-        overlay = new JComponent() {
-            @Override protected void paintComponent(Graphics g) {
-                Point p = new Point(anchorScreen);
-                SwingUtilities.convertPointFromScreen(p, this);
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f));
-                g2.drawImage(icon, p.x - ICON_SIZE / 2, p.y - ICON_SIZE / 2, null);
-                g2.dispose();
-            }
-        };
+        overlay = new JComponent() {}; // paints nothing, only carries the cursor
         overlay.setOpaque(false);
         overlay.setCursor(autoScrollCursor);
         overlay.setBounds(0, 0, layered.getWidth(), layered.getHeight());

@@ -263,7 +263,7 @@
     - [ ] Global and Local search
     - `Fixes`
 		- [ ] Handle *Ctrl+Alt+R, Ctrl+Alt+I, Ctrl+Alt+4* key-bind conflicts
-        - [ ] Remove Auto-Scroll cursor anchor image when active
+        - [x] Remove auto-scroll anchor overlay image
         - [x] Fix color tags not rendering when closing tag follows punctuation or whitespace
         - [x] Register tree branches no longer re-expand on register switch or app restart
         - [ ] Collapse/Expand All key-bind not firing before performing some action in register
