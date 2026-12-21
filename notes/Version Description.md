@@ -246,21 +246,20 @@
 	- [ ] Undo Text
 	- [ ] [[Copy-Paste-v1]]
 	- [ ] Read Only Mode
-		- [ ] Finish Incomplete [[Unrecognized Registers]] Handling
+		- [ ] [[Unrecognized Registers v2]] 
     - [ ] Reduce delay before task-items are rendered
+    - [ ] figure out precedence of Markdown tags, establish one if inconsistent
+    - [x] create a key-bind for show in system explorer
+    - [ ] Global and Local search
     - `Register`
         - [x] Ctrl+Tab / Ctrl+Shift+Tab expands a collapsed Registers branch 
     - `Mark-Down`
-        - [x] Marker-free Rendering
+        - [x] [[Marker-free Rendering]]
         - [x] Comments (custom)
         - [x] Cycle through Color-tags with Ctrl+Alt+0
-        - [ ] 
+        - [x] Respect Indent of [[Nested Lists]]
     - `Help`
-        - [ ] Include a description of Cycle Color keybind under general 
-
-    - [ ] figure out precedence of Markdown tags, establish one if inconsistent
-    - [x] create a key-bind for show in system explorer cos why not
-    - [ ] Global and Local search
+        - [ ] Include a description of Cycle Color keybind under general
     - `Fixes`
 		- [ ] Handle *Ctrl+Alt+R, Ctrl+Alt+I, Ctrl+Alt+4* key-bind conflicts
         - [x] Remove auto-scroll anchor overlay image

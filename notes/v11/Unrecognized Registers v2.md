@@ -1,0 +1,4 @@
+     - User can open the register and view the contents even when recognized.
+     - Contents of unrecognized register cannot be edited, such as rename Entry/Sub, delete Entry/Sub, add Entry/Sub, move Entry/Sub
+     - When user tries to to click on components a pop-up requests user to recognize that register.
+     - The search function will still work as normal inside an unrecognized register.

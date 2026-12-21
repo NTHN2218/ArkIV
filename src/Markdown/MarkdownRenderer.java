@@ -47,6 +47,12 @@ public class MarkdownRenderer {
      */
     public static boolean HIDE_MARKERS = true;
 
+    /**
+     * Master switch for list indentation (nesting + hanging indent). true = nested list items sit under
+     * their parent's text and wrapped lines align under the item's text; false = old flat rendering.
+     */
+    public static boolean HANGING_INDENT = true;
+
     // Restores |g| text for any color span the parser rejected (crossed with bold, inside code, etc.)
     private static final AbstractVisitor LEAK_FIXER = new AbstractVisitor() {
         @Override public void visit(Text text) {
@@ -87,7 +93,7 @@ public class MarkdownRenderer {
         MarkdownDebug.log("[MarkdownRenderer] Parsed AST root: " + astRoot.getClass().getSimpleName());
         long startNanos = System.nanoTime();
 
-        MarkdownVisitor visitor = new MarkdownVisitor(doc, contentWidthPx, HIDE_MARKERS);
+        MarkdownVisitor visitor = new MarkdownVisitor(doc, contentWidthPx, HIDE_MARKERS, HANGING_INDENT);
         astRoot.accept(visitor);
 
         appendTrailingBlankLines(doc, rawText);

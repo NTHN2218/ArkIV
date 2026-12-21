@@ -16,7 +16,9 @@ import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 import javax.swing.text.TabSet;
 import javax.swing.text.TabStop;
+import javax.swing.text.StyleContext;
 import java.awt.Color;
+import java.awt.Font;
 import utilities.UniversalThemes;
 
 import java.util.ArrayDeque;
@@ -34,21 +36,52 @@ public class MarkdownVisitor extends AbstractVisitor {
     private final Deque<SimpleAttributeSet> attributeStack = new ArrayDeque<>();
     private final int rightEdgePx; // <= 0 means unknown -> right-align spans render inline
     private final boolean hideMarkers; // true = syntax markers are never inserted into the document
+    private final boolean hangingIndent; // true = list items get nesting + hanging-indent paragraph attributes
     private int insertOffset;
     private boolean commentMode = false;
 
+    // -- List indentation ------------------------------------------------
+    // Nested list items start under the parent's text; wrapped lines align under the item's own text.
+    // Per item: FirstLineIndent = -markerPx, LeftIndent = parentContentIndent + markerPx (clamped).
+    private static final float MAX_INDENT_FRACTION = 0.5f; // LeftIndent never exceeds this share of the content width
+    private static final StyleContext METRICS_CONTEXT = StyleContext.getDefaultStyleContext();
+
+    private static final class ItemFrame {
+        final int itemStart;      // doc offset where the item's marker starts (= start of its first Swing paragraph)
+        final int markerPx;       // measured width of the item's marker ("bullet ", "3. ", "[ ] ")
+        final int contentIndent;  // LeftIndent for this item's text and for its children's base
+        boolean firstParagraphPending = true;
+
+        ItemFrame(int itemStart, int markerPx, int contentIndent) {
+            this.itemStart = itemStart;
+            this.markerPx = markerPx;
+            this.contentIndent = contentIndent;
+        }
+    }
+
+    private final Deque<ItemFrame> itemFrames = new ArrayDeque<>();
+
+    // LeftIndent of the list-item paragraph currently being visited (0 outside list items). Swing measures a tab
+    // stop from the paragraph's left indent, so a right-align stop must be pulled in by this much to stay flush.
+    private int paragraphLeftIndent = 0;
+
     public MarkdownVisitor(StyledDocument doc) {
-        this(doc, -1, false);
+        this(doc, -1, false, false);
     }
 
     public MarkdownVisitor(StyledDocument doc, int contentWidthPx) {
-        this(doc, contentWidthPx, false);
+        this(doc, contentWidthPx, false, false);
     }
 
     public MarkdownVisitor(StyledDocument doc, int contentWidthPx, boolean hideMarkers) {
+        this(doc, contentWidthPx, hideMarkers, false);
+    }
+
+    public MarkdownVisitor(StyledDocument doc, int contentWidthPx, boolean hideMarkers, boolean hangingIndent) {
         this.doc = doc;
         this.rightEdgePx = contentWidthPx;
         this.hideMarkers = hideMarkers;
+        this.hangingIndent = hangingIndent;
         this.insertOffset = 0;
         attributeStack.push(MarkdownStyles.getPlainAttributes());
     }
@@ -143,6 +176,10 @@ public class MarkdownVisitor extends AbstractVisitor {
 
     @Override
     public void visit(Paragraph paragraph) {
+        int paragraphStart = insertOffset;
+        if (hangingIndent && !itemFrames.isEmpty() && paragraph.getParent() instanceof ListItem) {
+            paragraphLeftIndent = itemFrames.peek().contentIndent;
+        }
         boolean lineStart = true;
         Node child = paragraph.getFirstChild();
         while (child != null) {
@@ -156,9 +193,26 @@ public class MarkdownVisitor extends AbstractVisitor {
             child = child.getNext();
         }
         endComment();
+        paragraphLeftIndent = 0;
 
         insertText("\n");
-        if (paragraph.getNext() != null) insertText("\n");
+        if (needsBlankLineAfter(paragraph)) insertText("\n");
+
+        // Must run AFTER the terminating "\n" is in: Swing copies a paragraph's attributes onto the
+        // paragraph created by a split, so applying earlier would leak the indent into what follows.
+        applyListIndent(paragraph, paragraphStart);
+    }
+
+    // Blank line after a paragraph. Default (unchanged): any next sibling -> blank line.
+    // With list indentation on, a list-item paragraph followed by its own nested list gets a blank line
+    // only if the raw text had one between them, so "- Fixes" directly above its children stays tight.
+    private boolean needsBlankLineAfter(Paragraph paragraph) {
+        Node next = paragraph.getNext();
+        if (next == null) return false;
+        if (hangingIndent && next instanceof ListBlock && paragraph.getParent() instanceof ListItem) {
+            return hasBlankLineBetween(paragraph, next);
+        }
+        return true;
     }
 
     // "// text": the "//" (plus one following space) is muted, the rest of the line is dimmed
@@ -236,6 +290,13 @@ public class MarkdownVisitor extends AbstractVisitor {
             attributeStack.push(MarkdownStyles.getCheckedTaskTextAttributes());
         }
 
+        if (hangingIndent) {
+            // measured after the checked-text push, so the trailing " " of "[ ] " uses the same attrs it is inserted with
+            int markerPx = measureItemMarker(listItem, taskItem, checkedTaskItem);
+            int parentIndent = itemFrames.isEmpty() ? 0 : itemFrames.peek().contentIndent;
+            itemFrames.push(new ItemFrame(insertOffset, markerPx, clampContentIndent(parentIndent, markerPx)));
+        }
+
         if (!taskItem) {
             if (listItem.getParent() instanceof OrderedList orderedList) {
                 int number = computeOrderedNumber(orderedList, listItem);
@@ -247,9 +308,72 @@ public class MarkdownVisitor extends AbstractVisitor {
 
         visitChildren(listItem);
 
+        if (hangingIndent) {
+            itemFrames.pop();
+        }
+
         if (checkedTaskItem) {
             attributeStack.pop();
         }
+    }
+
+    // -- List indentation helpers ----------------------------------------
+
+    private int measure(String text, AttributeSet attrs) {
+        Font font = doc.getFont(attrs); // the exact Font Swing's views resolve for these attributes
+        return METRICS_CONTEXT.getFontMetrics(font).stringWidth(text);
+    }
+
+    // Width of the marker exactly as it is inserted: "bullet " / "N. " / "[ ] " / "[x] ", each part in its own attributes.
+    private int measureItemMarker(ListItem listItem, boolean taskItem, boolean checkedTaskItem) {
+        if (taskItem) {
+            SimpleAttributeSet bracket = MarkdownStyles.getCheckboxBracketAttributes();
+            int mid = checkedTaskItem
+                    ? measure("x", MarkdownStyles.getCheckboxCheckedMarkAttributes())
+                    : measure(" ", bracket);
+            return measure("[", bracket) + mid + measure("]", bracket) + measure(" ", currentAttributes());
+        }
+        if (listItem.getParent() instanceof OrderedList orderedList) {
+            int number = computeOrderedNumber(orderedList, listItem);
+            return measure(number + ". ", MarkdownStyles.getOrderedMarkerAttributes());
+        }
+        return measure("\u2022 ", MarkdownStyles.getBulletAttributes());
+    }
+
+    // parentIndent + markerPx, capped at ~50% of the content width (only when the width is known).
+    // Never below markerPx, so the negative first-line indent can't push the marker off the left edge.
+    private int clampContentIndent(int parentIndent, int markerPx) {
+        int content = parentIndent + markerPx;
+        if (rightEdgePx > 0) {
+            int cap = (int) (rightEdgePx * MAX_INDENT_FRACTION);
+            if (content > cap) content = Math.max(cap, markerPx);
+        }
+        return content;
+    }
+
+    // Hanging indent for a paragraph that belongs to a list item.
+    //  - the item's first paragraph: starts at the marker (itemStart); marker hangs left, text aligns under itself
+    //  - any later paragraph in the item: aligned under the item's text, no hang
+    private void applyListIndent(Paragraph paragraph, int paragraphStart) {
+        if (!hangingIndent || itemFrames.isEmpty() || !(paragraph.getParent() instanceof ListItem)) return;
+
+        ItemFrame frame = itemFrames.peek();
+        int offset;
+        float firstLine;
+        if (frame.firstParagraphPending) {
+            offset = frame.itemStart;
+            firstLine = -frame.markerPx;
+            frame.firstParagraphPending = false;
+        } else {
+            offset = paragraphStart;
+            firstLine = 0;
+        }
+
+        SimpleAttributeSet paragraphAttrs = new SimpleAttributeSet();
+        StyleConstants.setLeftIndent(paragraphAttrs, frame.contentIndent);
+        StyleConstants.setFirstLineIndent(paragraphAttrs, firstLine);
+
+        doc.setParagraphAttributes(offset, 1, paragraphAttrs, false); // merge, never replace
     }
 
     private int computeOrderedNumber(OrderedList list, ListItem item) {
@@ -334,7 +458,9 @@ public class MarkdownVisitor extends AbstractVisitor {
 
     private void applyRightTabStop(int offsetInParagraph) {
         SimpleAttributeSet paragraphAttrs = new SimpleAttributeSet();
-        TabStop stop = new TabStop(rightEdgePx + RIGHT_EDGE_ADJUST_PX, TabStop.ALIGN_RIGHT, TabStop.LEAD_NONE);
+        // inside an indented list paragraph the stop is measured from the left indent, so pull it in by that much
+        int position = Math.max(1, rightEdgePx + RIGHT_EDGE_ADJUST_PX - paragraphLeftIndent);
+        TabStop stop = new TabStop(position, TabStop.ALIGN_RIGHT, TabStop.LEAD_NONE);
         StyleConstants.setTabSet(paragraphAttrs, new TabSet(new TabStop[]{stop}));
         doc.setParagraphAttributes(offsetInParagraph, 1, paragraphAttrs, false);
     }
