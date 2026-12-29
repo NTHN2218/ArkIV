@@ -272,12 +272,12 @@
         - [x] Stop Saving Entry Selection as isDone
 	- `Git`
         - [ ] Handle *git commit* and *git push*
-        - [ ] Move `lastVisitedRegisterId`, `registersBranchCollapsed`, `unrecognizedBranchCollapsed` to workspace.json
+        - [x] Move `lastVisitedRegisterId`, `registersBranchCollapsed`, `unrecognizedBranchCollapsed` state-fields to workspace.json
     - `Precautions`
 		- [ ] Make ArkIV crash proof
 
 - [ ] `v12`
-    - [ ] Move Entry Collapse State to Workspace.json
+    - [ ] Move Entry Collapse State to workspace.json
     - [ ] 
 
 	

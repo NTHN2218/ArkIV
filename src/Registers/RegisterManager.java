@@ -7,13 +7,17 @@ import java.io.*;
 import java.util.*;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class RegisterManager {
 
     private static final String HEADER_FILE = "header.json";
 
+    private static final String WORKSPACE_FILE = "workspace.json"; // view state only, git-ignored
+
     private final String assetsPath;
     private final File headerFile;
+    private final File workspaceFile;
 
     private int lastVisitedRegisterId = -1;
     private List<RegisterEntry> registers = new ArrayList<>();
@@ -38,6 +42,8 @@ public class RegisterManager {
     public RegisterManager() {
         assetsPath = PathResolver.getDataDirPath();
         headerFile = new File(assetsPath, HEADER_FILE);
+        workspaceFile = new File(assetsPath, WORKSPACE_FILE);
+        ensureGitignore();
         loadOrInitHeader();
     }
 
@@ -60,20 +66,7 @@ public class RegisterManager {
                             obj.get("order").getAsInt()
                     ));
                 }
-                registersBranchCollapsed = root.has("registersBranchCollapsed") && root.get("registersBranchCollapsed").getAsBoolean();
-                unrecognizedBranchCollapsed = root.has("unrecognizedBranchCollapsed") && root.get("unrecognizedBranchCollapsed").getAsBoolean();
-
-                // lastVisitedRegisterId may be absent (old header) or stale
-                // (register deleted outside a running instance) -- fall back
-                // to the first register in order either way.
-                Integer storedId = root.has("lastVisitedRegisterId")
-                        ? root.get("lastVisitedRegisterId").getAsInt() : null;
-                if (storedId != null && getRegisterById(storedId) != null) {
-                    lastVisitedRegisterId = storedId;
-                } else {
-                    List<RegisterEntry> sorted = getRegisters();
-                    lastVisitedRegisterId = sorted.isEmpty() ? -1 : sorted.get(0).id;
-                }
+                loadWorkspace(root);
 
             } catch (Exception e) {
                 e.printStackTrace();
@@ -99,6 +92,7 @@ public class RegisterManager {
         if (!legacyDataFile.exists()) {
             writeEmptyRegisterFile(filename);
         }
+        saveWorkspace();
         saveHeader();
     }
 
@@ -114,12 +108,71 @@ public class RegisterManager {
         }
     }
 
-    public void saveHeader() {
+    // ── Workspace (view state) ──────────────────────────────────────
+    private void loadWorkspace(JsonObject headerRoot) {
+        boolean firstRun = !workspaceFile.exists();
+        JsonObject state = headerRoot; // first run: migrate the old values out of header.json
+
+        if (!firstRun) {
+            try {
+                state = JsonParser.parseString(
+                        Files.readString(workspaceFile.toPath())).getAsJsonObject();
+            } catch (Exception e) {
+                e.printStackTrace();
+                state = new JsonObject(); // bad workspace file: use defaults, never reset the registers
+            }
+        }
+
+        registersBranchCollapsed = state.has("registersBranchCollapsed") && state.get("registersBranchCollapsed").getAsBoolean();
+        unrecognizedBranchCollapsed = state.has("unrecognizedBranchCollapsed") && state.get("unrecognizedBranchCollapsed").getAsBoolean();
+
+        // May be absent or stale -- fall back to the first register in order.
+        Integer storedId = state.has("lastVisitedRegisterId")
+                ? state.get("lastVisitedRegisterId").getAsInt() : null;
+        if (storedId != null && getRegisterById(storedId) != null) {
+            lastVisitedRegisterId = storedId;
+        } else {
+            List<RegisterEntry> sorted = getRegisters();
+            lastVisitedRegisterId = sorted.isEmpty() ? -1 : sorted.get(0).id;
+        }
+
+        if (firstRun) {
+            saveWorkspace();
+            saveHeader(); // rewrites header.json without the old state fields
+        }
+    }
+
+    private void saveWorkspace() {
         JsonObject root = new JsonObject();
         root.addProperty("lastVisitedRegisterId", lastVisitedRegisterId);
         root.addProperty("registersBranchCollapsed", registersBranchCollapsed);
         root.addProperty("unrecognizedBranchCollapsed", unrecognizedBranchCollapsed);
+        writeJson(workspaceFile, root);
+    }
 
+    private void ensureGitignore() {
+        File gitignore = new File(assetsPath, ".gitignore");
+        try {
+            String content = gitignore.exists() ? Files.readString(gitignore.toPath()) : "";
+            if (content.lines().anyMatch(l -> l.trim().equals(WORKSPACE_FILE))) return;
+            String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\n";
+            Files.writeString(gitignore.toPath(), content + separator + WORKSPACE_FILE + "\n");
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void writeJson(File target, JsonObject root) {
+        try (PrintWriter writer = new PrintWriter(
+                new OutputStreamWriter(new FileOutputStream(target), StandardCharsets.UTF_8))) {
+            writer.print(new GsonBuilder().setPrettyPrinting().create().toJson(root));
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void saveHeader() {
+        JsonObject root = new JsonObject();
         JsonArray arr = new JsonArray();
         for (RegisterEntry r : getRegisters()) { // sorted by order
             JsonObject obj = new JsonObject();
@@ -131,12 +184,7 @@ public class RegisterManager {
         }
         root.add("registers", arr);
 
-        try (PrintWriter writer = new PrintWriter(
-                new OutputStreamWriter(new FileOutputStream(headerFile), StandardCharsets.UTF_8))) {
-            writer.print(new GsonBuilder().setPrettyPrinting().create().toJson(root));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        writeJson(headerFile, root);
     }
 
     // ── Accessors ────────────────────────────────────────────────────
@@ -146,13 +194,13 @@ public class RegisterManager {
     public void setRegistersBranchCollapsed(boolean collapsed) {
         if (registersBranchCollapsed == collapsed) return;
         registersBranchCollapsed = collapsed;
-        saveHeader();
+        saveWorkspace();
     }
 
     public void setUnrecognizedBranchCollapsed(boolean collapsed) {
         if (unrecognizedBranchCollapsed == collapsed) return;
         unrecognizedBranchCollapsed = collapsed;
-        saveHeader();
+        saveWorkspace();
     }
     public List<RegisterEntry> getRegisters() {
         List<RegisterEntry> sorted = new ArrayList<>(registers);
@@ -176,7 +224,7 @@ public class RegisterManager {
     public void setLastVisited(int id) {
         if (getRegisterById(id) != null) {
             lastVisitedRegisterId = id;
-            saveHeader();
+            saveWorkspace();
         }
     }
 
@@ -242,6 +290,7 @@ public class RegisterManager {
             lastVisitedRegisterId = sorted.isEmpty() ? -1 : sorted.get(0).id;
         }
 
+        saveWorkspace();
         saveHeader();
         return true;
     }
@@ -250,7 +299,7 @@ public class RegisterManager {
     public List<String> scanUnrecognizedFiles() {
         List<String> result = new ArrayList<>();
         File dir = new File(assetsPath);
-        File[] files = dir.listFiles((d, name) -> name.endsWith(".json") && !name.equals(HEADER_FILE));
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".json") && !name.equals(HEADER_FILE) && !name.equals(WORKSPACE_FILE));
         if (files == null) return result;
 
         Set<String> knownFiles = new HashSet<>();
@@ -326,4 +375,3 @@ public class RegisterManager {
         return assetsPath;
     }
 }
-
