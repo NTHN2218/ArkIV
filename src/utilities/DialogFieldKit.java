@@ -32,6 +32,7 @@ public class DialogFieldKit {
         field.setFont(PathResolver.getRegularBaseFont().deriveFont(17f));
         field.setLineWrap(true);
         field.setWrapStyleWord(true);
+        field.setTabSize(DialogWidthCalculator.TAB_SIZE);
         field.setMargin(new Insets(10, 10, 10, 10));
         field.setBorder(null);
         //AutoHotKey
@@ -56,6 +57,67 @@ public class DialogFieldKit {
         scrollPane.setAlignmentX(Component.LEFT_ALIGNMENT);
         scrollPane.setMaximumSize(new Dimension(Integer.MAX_VALUE, maxHeight));
         return scrollPane;
+    }
+
+    // Widens the input-Area (never shrinks it) when its content needs it.
+    // Call before rd.show().
+    public static void applySmartWidth(JTextArea field, Component window, int baseColumns) {
+        widenFor(field, field.getText(), window, baseColumns);
+    }
+
+    // Re-checks on every text change while the dialog is open.
+    public static void attachSmartWidth(JTextArea field, UniversalThemes.RoundedDialog rd, Component window, int baseColumns) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { check(e.getLength() > 1); } // >1 char = paste or bulk change
+            public void removeUpdate(DocumentEvent e) { check(false); }
+            public void changedUpdate(DocumentEvent e) {}
+
+            private void check(boolean bulk) {
+                // Later: the view and caret aren't updated yet while the document is notifying
+                SwingUtilities.invokeLater(() -> {
+                    String text = bulk ? field.getText() : textWithoutCaretLine(field);
+                    if (widenFor(field, text, window, baseColumns)) {
+                        // Make each container up to the dialog drop its cached size before re-measuring
+                        for (Container c = field.getParent(); c != null && !(c instanceof JLayeredPane); c = c.getParent()) {
+                            c.invalidate();
+                        }
+                        rd.refresh();
+                        SwingUtilities.invokeLater(() -> System.out.println("[SmartWidth] shown width=" + field.getWidth()));
+                    }
+                });
+            }
+        });
+    }
+
+    // The line being typed is judged only once the caret leaves it; otherwise a
+    // prose paragraph would widen the dialog before it is long enough to be ignored.
+    private static String textWithoutCaretLine(JTextArea field) {
+        String text = field.getText();
+        try {
+            int line = field.getLineOfOffset(field.getCaretPosition());
+            int start = field.getLineStartOffset(line);
+            int end = field.getLineEndOffset(line);
+            return text.substring(0, start) + text.substring(Math.min(end, text.length()));
+        } catch (javax.swing.text.BadLocationException ex) {
+            return text;
+        }
+    }
+
+    private static boolean widenFor(JTextArea field, String text, Component window, int baseColumns) {
+        System.out.println("[SmartWidth] widenFor, textLength=" + text.length());
+        int charWidth = field.getFontMetrics(field.getFont()).charWidth('m');
+        if (charWidth <= 0) return false;
+
+        int chrome = 70; // px: shell border + body border + scroll pane border + scrollbar
+        int capColumns = ((int) (window.getWidth() * 0.85) - chrome) / charWidth;
+
+        int columns = DialogWidthCalculator.recommendColumns(text,
+                DialogWidthCalculator.TAB_SIZE, baseColumns, field.getColumns(), capColumns);
+        System.out.println("[SmartWidth] current=" + field.getColumns() + " new=" + columns + " cap=" + capColumns);
+        if (columns == field.getColumns()) return false;
+        field.setColumns(columns);
+        //System.out.println("[SmartWidth] columns=" + columns + " cap=" + capColumns);
+        return true;
     }
 
     // Auto-grow: expands the field's row count (capped at maxRows) as the user

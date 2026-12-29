@@ -166,7 +166,7 @@
 	- `Registers`
 		- [x] [[Data Storage]]
 		- [x] [[Registers]]
-		- [x] [[Unrecognized Registers]]
+		- [x] Handle [[Unrecognized Registers]]
 		- [x] [[Register Navigation]]
 	- `Interacction`
 		- [x] Scrollbar aligns with the newly created task-item.
@@ -245,19 +245,21 @@
     - [ ] [[Undo Action]]
 	- [ ] Undo Text
 	- [ ] [[Copy-Paste-v1]]
-	- [ ] Read Only Mode
-		- [ ] [[Unrecognized Registers v2]] 
+    - [ ] Handle [[Unrecognized Registers v2]] 
+        - [ ] Read-Only Mode
     - [ ] Reduce delay before task-items are rendered
     - [ ] figure out precedence of Markdown tags, establish one if inconsistent
     - [x] create a key-bind for show in system explorer
     - [ ] Global and Local search
+    - `Interaction`
+        - [x] Content-Aware Dialog Sizing 
     - `Register`
         - [x] Ctrl+Tab / Ctrl+Shift+Tab expands a collapsed Registers branch 
     - `Mark-Down`
         - [x] [[Marker-free Rendering]]
         - [x] Comments (custom)
         - [x] Cycle through Color-tags with Ctrl+Alt+0
-        - [x] Respect Indent of [[Nested Lists]]
+        - [x] Respect Indentation of [[Nested Lists]]
     - `Help`
         - [ ] Include a description of Cycle Color keybind under general
     - `Fixes`
@@ -267,15 +269,17 @@
         - [x] Register tree branches no longer re-expand on register switch or app restart
         - [ ] Collapse/Expand All key-bind not firing before performing some action in register
         - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
-	- [ ] `Precautions`
+        - [x] Stop Saving Entry Selection as isDone
+	- `Git`
+        - [ ] Handle *git commit* and *git push*
+        - [ ] Move `lastVisitedRegisterId`, `registersBranchCollapsed`, `unrecognizedBranchCollapsed` to workspace.json
+    - `Precautions`
 		- [ ] Make ArkIV crash proof
 
-- [ ] `v10.3` - GitHub integration  (very basic)
+- [ ] `v12`
+    - [ ] Move Entry Collapse State to Workspace.json
+    - [ ] 
 
-## Mark-Down
-- [ ] Ordered/un-Ordered lists
-	- [ ] Hanging indent 
-    - [ ] nested lists
 	
 
 
@@ -288,3 +292,6 @@
 
 
 C:\Users\SAMSUNG\AppData\Local\Programs\Obsidian
+
+
+

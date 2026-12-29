@@ -1661,7 +1661,8 @@ public class ArkIV implements ActionListener{
         rd.body.add(scrollPane);
         rd.body.add(Box.createVerticalStrut(18));
 
-        DialogFieldKit.attachAutoGrow(field, rd, 10, false);
+        DialogFieldKit.attachAutoGrow(field, rd, inputFieldColumns, false);
+        DialogFieldKit.attachSmartWidth(field, rd, frame, inputFieldColumns);
 
         Runnable submit = () -> {
             String text = field.getText().trim();
@@ -1790,7 +1791,7 @@ public class ArkIV implements ActionListener{
                     int id            = obj.get("ID").getAsInt();                //ID - id
                     int parentId      = obj.get("parentID").getAsInt();             //parentID - parent id
                     String text       = obj.get("TXT").getAsString();             //TXT - text
-                    boolean done      = obj.get("isDone").getAsBoolean();            //isDone - done
+                    boolean done      = false;
                     boolean isSubtask = obj.get("isSub").getAsBoolean();            //isSub - is Subtask
                     boolean isCollapsed = obj.get("isCollapsed").getAsBoolean();          //isCollapsed - is Collapsed
 
@@ -1831,7 +1832,7 @@ public class ArkIV implements ActionListener{
                 obj.addProperty("ID", t.getId());
                 obj.addProperty("parentID", t.getParentId());
                 obj.addProperty("TXT", t.getRawText());
-                obj.addProperty("isDone", t.isDone());
+                obj.addProperty("isDone", false);
                 obj.addProperty("isSub", t.isSubtask());
                 obj.addProperty("isCollapsed", t.isCollapsed());
                 array.add(obj);
@@ -2454,6 +2455,19 @@ public class ArkIV implements ActionListener{
             int existingLines = field.getLineCount();
             field.setRows(Math.min(Math.max(existingLines, inputFieldRows), inputFieldColumns));
 
+            /*
+                applySmartWidth :
+                    - Opens the Dialog for Editing with the required size to fit all the contents of the task-item
+             */
+            DialogFieldKit.applySmartWidth(field, frame, inputFieldColumns);
+
+            /*
+                attachSmartWidth :
+                    - Makes the Dialog expand in size based on how much space is required to fit all the contents as it is being typed
+                    - A small Dialog can expand as needed when a large text gets pasted into it
+             */
+            DialogFieldKit.attachSmartWidth(field, rd, frame, inputFieldColumns);
+
             field.addFocusListener(new FocusAdapter() {
                 @Override public void focusGained(FocusEvent e) { field.selectAll(); }
             });
@@ -2462,8 +2476,7 @@ public class ArkIV implements ActionListener{
             rd.body.add(scrollPane);
             rd.body.add(Box.createVerticalStrut(18));
 
-            DialogFieldKit.attachAutoGrow(field, rd, 10, true); // true: auto-scroll to caret while editing
-
+            DialogFieldKit.attachAutoGrow(field, rd, inputFieldColumns, true);
             Runnable submit = () -> {
                 String newText = field.getText(); // preserve whitespace/newlines, don't trim here
                 if (!newText.trim().isEmpty()) {
@@ -2523,7 +2536,8 @@ public class ArkIV implements ActionListener{
             rd.body.add(scrollPane);
             rd.body.add(Box.createVerticalStrut(18));
 
-            DialogFieldKit.attachAutoGrow(field, rd, 10, false);
+            DialogFieldKit.attachAutoGrow(field, rd, inputFieldColumns, false);
+            DialogFieldKit.attachSmartWidth(field, rd, frame, inputFieldColumns);
 
             Runnable submit = () -> {
                 String subtaskText = field.getText().trim();

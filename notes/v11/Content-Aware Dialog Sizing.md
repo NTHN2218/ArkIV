@@ -1,4 +1,4 @@
-# Smart Dialog Sizing
+# Content-Aware Dialog Sizing
 
 The New Entry, create sub-Entry and Edit dialogs now grow to fit their content. Small entries keep the default size.
 
