@@ -7,7 +7,10 @@ import java.io.*;
 import java.util.*;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
 public class RegisterManager {
 
@@ -24,6 +27,9 @@ public class RegisterManager {
 
     private boolean registersBranchCollapsed = false;
     private boolean unrecognizedBranchCollapsed = false;
+
+    // register file name -> ids of its collapsed Entries. No key = not migrated yet.
+    private final Map<String, Set<Integer>> collapsed = new TreeMap<>();
 
     public static class RegisterEntry {
         public int id;
@@ -70,6 +76,11 @@ public class RegisterManager {
 
             } catch (Exception e) {
                 e.printStackTrace();
+                try { // keep the unreadable header so register names can be recovered
+                    Files.copy(headerFile.toPath(), new File(assetsPath, HEADER_FILE + "." + System.currentTimeMillis() + ".bak").toPath());
+                } catch (IOException backupError) {
+                    throw new UncheckedIOException("header.json is unreadable and could not be backed up", backupError);
+                }
                 createFreshHeaderWithFirstRegister();
             }
         } else {
@@ -123,51 +134,132 @@ public class RegisterManager {
             }
         }
 
-        registersBranchCollapsed = state.has("registersBranchCollapsed") && state.get("registersBranchCollapsed").getAsBoolean();
-        unrecognizedBranchCollapsed = state.has("unrecognizedBranchCollapsed") && state.get("unrecognizedBranchCollapsed").getAsBoolean();
+        try {
+            registersBranchCollapsed = state.has("registersBranchCollapsed") && state.get("registersBranchCollapsed").getAsBoolean();
+            unrecognizedBranchCollapsed = state.has("unrecognizedBranchCollapsed") && state.get("unrecognizedBranchCollapsed").getAsBoolean();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
-        // May be absent or stale -- fall back to the first register in order.
-        Integer storedId = state.has("lastVisitedRegisterId")
-                ? state.get("lastVisitedRegisterId").getAsInt() : null;
-        if (storedId != null && getRegisterById(storedId) != null) {
-            lastVisitedRegisterId = storedId;
-        } else {
-            List<RegisterEntry> sorted = getRegisters();
-            lastVisitedRegisterId = sorted.isEmpty() ? -1 : sorted.get(0).id;
+        // May be absent, stale or malformed -- fall back to the first register in order.
+        List<RegisterEntry> sorted = getRegisters();
+        lastVisitedRegisterId = sorted.isEmpty() ? -1 : sorted.get(0).id;
+        try {
+            if (state.has("lastVisitedRegisterId")) {
+                int storedId = state.get("lastVisitedRegisterId").getAsInt();
+                if (getRegisterById(storedId) != null) lastVisitedRegisterId = storedId;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        collapsed.clear();
+        if (state.has("collapsedEntries") && state.get("collapsedEntries").isJsonObject()) {
+            for (Map.Entry<String, JsonElement> register : state.getAsJsonObject("collapsedEntries").entrySet()) {
+                try {
+                    Set<Integer> ids = new TreeSet<>();
+                    for (JsonElement id : register.getValue().getAsJsonArray()) ids.add(id.getAsInt());
+                    collapsed.put(register.getKey(), ids);
+                } catch (Exception e) {
+                    e.printStackTrace(); // skip only the bad register
+                }
+            }
         }
 
         if (firstRun) {
-            saveWorkspace();
-            saveHeader(); // rewrites header.json without the old state fields
+            boolean hasOldFields = headerRoot.has("lastVisitedRegisterId")
+                    || headerRoot.has("registersBranchCollapsed")
+                    || headerRoot.has("unrecognizedBranchCollapsed");
+            // rewrite header.json only if there is something to remove, and it is safely saved elsewhere
+            if (saveWorkspace() && hasOldFields) saveHeader();
         }
     }
 
-    private void saveWorkspace() {
+    /** Collapsed Entry ids for a register file, or null if it has not been migrated. */
+    public Set<Integer> getCollapsedEntries(String registerFile) {
+        Set<Integer> ids = collapsed.get(registerFile);
+        return ids == null ? null : new HashSet<>(ids);
+    }
+
+    /** Returns false if workspace.json could not be written. */
+    public boolean setCollapsedEntries(String registerFile, Set<Integer> ids) {
+        Set<Integer> old = collapsed.get(registerFile);
+        if (ids.equals(old) && workspaceFile.exists()) return true;
+        collapsed.put(registerFile, new TreeSet<>(ids));
+        if (saveWorkspace()) return true;
+        if (old == null) collapsed.remove(registerFile);
+        else collapsed.put(registerFile, old);
+        return false;
+    }
+
+    private boolean saveWorkspace() {
         JsonObject root = new JsonObject();
         root.addProperty("lastVisitedRegisterId", lastVisitedRegisterId);
         root.addProperty("registersBranchCollapsed", registersBranchCollapsed);
         root.addProperty("unrecognizedBranchCollapsed", unrecognizedBranchCollapsed);
-        writeJson(workspaceFile, root);
+        JsonObject entries = new JsonObject();
+        collapsed.forEach((file, ids) -> {
+            JsonArray arr = new JsonArray();
+            ids.forEach(arr::add);
+            entries.add(file, arr);
+        });
+        root.add("collapsedEntries", entries);
+        return writeJson(workspaceFile, root);
     }
 
     private void ensureGitignore() {
         File gitignore = new File(assetsPath, ".gitignore");
         try {
             String content = gitignore.exists() ? Files.readString(gitignore.toPath()) : "";
-            if (content.lines().anyMatch(l -> l.trim().equals(WORKSPACE_FILE))) return;
-            String separator = content.isEmpty() || content.endsWith("\n") ? "" : "\n";
-            Files.writeString(gitignore.toPath(), content + separator + WORKSPACE_FILE + "\n");
+            List<String> lines = content.lines().map(String::trim).toList();
+            StringBuilder updated = new StringBuilder(content);
+            for (String rule : new String[]{WORKSPACE_FILE, "*.bak", "*.tmp"}) {
+                if (lines.contains(rule)) continue;
+                if (updated.length() > 0 && updated.charAt(updated.length() - 1) != '\n') updated.append('\n');
+                updated.append(rule).append('\n');
+            }
+            if (!updated.toString().equals(content)) writeAtomically(gitignore, updated.toString());
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
-    private void writeJson(File target, JsonObject root) {
-        try (PrintWriter writer = new PrintWriter(
-                new OutputStreamWriter(new FileOutputStream(target), StandardCharsets.UTF_8))) {
-            writer.print(new GsonBuilder().setPrettyPrinting().create().toJson(root));
+    /** Writes to a temp file, then swaps it in, so a failed write leaves the old file intact. */
+    public static void writeAtomically(File target, String content) throws IOException {
+        File temp = new File(target.getAbsolutePath() + ".tmp");
+        Files.writeString(temp.toPath(), content);
+        // Windows refuses the swap while another program has the target open, so retry briefly.
+        for (int attempt = 1; ; attempt++) {
+            try {
+                try {
+                    Files.move(temp.toPath(), target.toPath(),
+                            StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                }
+                return;
+            } catch (AccessDeniedException e) {
+                if (attempt == 5) {
+                    temp.delete();
+                    throw e;
+                }
+                try {
+                    Thread.sleep(50L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private boolean writeJson(File target, JsonObject root) {
+        try {
+            writeAtomically(target, new GsonBuilder().setPrettyPrinting().create().toJson(root));
+            return true;
         } catch (IOException e) {
             e.printStackTrace();
+            return false;
         }
     }
 
@@ -277,6 +369,7 @@ public class RegisterManager {
         if (entry == null) return false;
 
         registers.remove(entry);
+        collapsed.remove(entry.file); // ids and file names get reused
 
         if (deleteFile) {
             File f = new File(assetsPath, entry.file);

@@ -269,16 +269,19 @@
         - [x] Register tree branches no longer re-expand on register switch or app restart
         - [ ] Collapse/Expand All key-bind not firing before performing some action in register
         - [ ] When Auto-Scroll is active, scroll to top key-bind opens last register in list (needs fixing)
-        - [x] Stop Saving Entry Selection as isDone
+        
 	- `Git`
         - [ ] Handle *git commit* and *git push*
+        - [x] Stop Saving Entry Selection as `isDone`
         - [x] Move `lastVisitedRegisterId`, `registersBranchCollapsed`, `unrecognizedBranchCollapsed` state-fields to workspace.json
+        - [x] Move Entry `isCollapsed` fields to workspace.json
     - `Precautions`
 		- [ ] Make ArkIV crash proof
 
 - [ ] `v12`
-    - [ ] Move Entry Collapse State to workspace.json
-    - [ ] 
+    - [ ] Remove `isDone` field completely from data schema
+    - [ ] Remove `isCollapsed` field completely from data schema as it is handled by workspace.json
+    - [ ] Create a more efficient system to track `isCollapsed` states in workspace.json (isAllCollapsed, isAllExpanded, etc.)
 
 	
 
@@ -292,6 +295,4 @@
 
 
 C:\Users\SAMSUNG\AppData\Local\Programs\Obsidian
-
-
 

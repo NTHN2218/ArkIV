@@ -74,6 +74,7 @@ public class ArkIV implements ActionListener{
     private int taskCounter = 1;
     private RegisterManager registerManager;
     private String FILE_NAME;
+    private boolean loadFailed = false; // true = never write over this register
     private int inputFieldRows = 10;
     private int inputFieldColumns = 80;
 
@@ -1647,6 +1648,12 @@ public class ArkIV implements ActionListener{
     ///==============================================================================================================
 
     private void openNewEntryDialog() {
+        if (loadFailed) {
+            UniversalThemes.showPopup(frame,
+                    "This register could not be loaded, so it is read-only.", "Read-only");
+            return;
+        }
+
         if (countMainEntries() >= 999) {
             UniversalThemes.showPopup(frame,
                     "This register already has 999 Entries, which is the maximum allowed.",
@@ -1772,6 +1779,7 @@ public class ArkIV implements ActionListener{
     }
 
     private void loadTasks() {
+        loadFailed = false;
         File file = new File(FILE_NAME);
         if (file.exists()) {
             try (BufferedReader reader = new BufferedReader(
@@ -1786,14 +1794,23 @@ public class ArkIV implements ActionListener{
                 allTasks.clear();
                 idToTaskMap.clear();
 
+                // null = this register still keeps its collapse state in its own file
+                Set<Integer> collapsedIds = registerManager.getCollapsedEntries(file.getName());
+                if (collapsedIds == null) {
+                    File backup = new File(FILE_NAME + ".bak");
+                    if (!backup.exists()) java.nio.file.Files.copy(file.toPath(), backup.toPath());
+                }
+
                 for (JsonElement el : array) {
                     JsonObject obj = el.getAsJsonObject();
                     int id            = obj.get("ID").getAsInt();                //ID - id
                     int parentId      = obj.get("parentID").getAsInt();             //parentID - parent id
                     String text       = obj.get("TXT").getAsString();             //TXT - text
-                    boolean done      = false;
+                    boolean done      = false; // selection is not saved
                     boolean isSubtask = obj.get("isSub").getAsBoolean();            //isSub - is Subtask
-                    boolean isCollapsed = obj.get("isCollapsed").getAsBoolean();          //isCollapsed - is Collapsed
+                    boolean isCollapsed = collapsedIds != null
+                            ? collapsedIds.contains(id)
+                            : obj.has("isCollapsed") && obj.get("isCollapsed").getAsBoolean();
 
                     taskCounter = Math.max(taskCounter, id + 1);
                     TaskItem task = new TaskItem(id, text, done, isSubtask, isCollapsed, parentId);
@@ -1817,15 +1834,27 @@ public class ArkIV implements ActionListener{
                 renumberAllTasks();
 
             } catch (Exception e) {
-                UniversalThemes.showPopup(frame, "Error loading tasks","Error");
+                loadFailed = true;
+                allTasks.clear();
+                idToTaskMap.clear();
+                taskPanel.removeAll();
+                UniversalThemes.showPopup(frame,
+                        "Error loading tasks. The file has been left untouched:\n" + file.getName(), "Error");
                 e.printStackTrace();
             }
         }
     }
 
     private void saveTasks() {
-        if (!startupComplete) return; // never overwrite the file with an empty not-yet-loaded list
+        if (!startupComplete || loadFailed) return; // never overwrite a file that was not loaded
         try {
+            Set<Integer> collapsedIds = new HashSet<>();
+            for (TaskItem t : allTasks) {
+                if (!t.isSubtask() && t.isCollapsed()) collapsedIds.add(t.getId());
+            }
+            // Workspace first: if it fails, the register file keeps the real values.
+            boolean inWorkspace = registerManager.setCollapsedEntries(new File(FILE_NAME).getName(), collapsedIds);
+
             JsonArray array = new JsonArray();
             for (TaskItem t : allTasks) {
                 JsonObject obj = new JsonObject();
@@ -1834,13 +1863,11 @@ public class ArkIV implements ActionListener{
                 obj.addProperty("TXT", t.getRawText());
                 obj.addProperty("isDone", false);
                 obj.addProperty("isSub", t.isSubtask());
-                obj.addProperty("isCollapsed", t.isCollapsed());
+                obj.addProperty("isCollapsed", !inWorkspace && t.isCollapsed());
                 array.add(obj);
             }
-            try (PrintWriter writer = new PrintWriter(
-                    new OutputStreamWriter(new FileOutputStream(FILE_NAME), StandardCharsets.UTF_8))) {
-                writer.print(new GsonBuilder().setPrettyPrinting().create().toJson(array));
-            }
+            RegisterManager.writeAtomically(new File(FILE_NAME),
+                    new GsonBuilder().setPrettyPrinting().create().toJson(array));
         } catch (Exception e) {
             JOptionPane.showMessageDialog(frame, "Error saving tasks");
         }
